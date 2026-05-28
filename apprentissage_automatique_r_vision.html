@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Révision : Modèle de Machine Learning</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Patrick+Hand&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- STYLES DU SCHÉMA (Style Croquis) --- */
+        .sketch-bg {
+            background-color: #fdfbf7;
+            background-image: radial-gradient(#d1d5db 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        
+        .sketch-font { 
+            font-family: 'Patrick Hand', cursive; 
+            letter-spacing: 0.5px; 
+            font-size: 1.15rem;
+            color: #1f2937;
+        }
+
+        .sketch-border {
+            border: 2px solid #1f2937;
+            border-radius: 4px 15px 4px 15px / 15px 4px 15px 4px;
+        }
+        
+        .sketch-shadow {
+            box-shadow: 3px 3px 0px #1f2937;
+            transition: all 0.2s ease;
+        }
+
+        .sketch-shadow:hover {
+            transform: translateY(-2px);
+            box-shadow: 5px 5px 0px #1f2937;
+        }
+
+        /* Formes 3D personnalisées */
+        .cylinder {
+            width: 70px; height: 50px;
+            border: 2px solid #1f2937;
+            border-radius: 50% / 25%;
+            position: relative;
+            box-shadow: 3px 3px 0px #1f2937;
+        }
+        .cylinder::before {
+            content: '';
+            position: absolute;
+            top: -2px; left: -2px; right: -2px; height: 16px;
+            border: 2px solid #1f2937;
+            border-radius: 50%;
+            background: inherit;
+            filter: brightness(1.1);
+        }
+
+        .cube-container {
+            position: relative;
+            width: 50px; height: 50px;
+            margin-bottom: 15px;
+        }
+        .cube-front {
+            position: absolute; bottom: 0; left: 0;
+            width: 40px; height: 40px;
+            background-color: #d1d5db;
+            border: 2px solid #1f2937;
+            box-shadow: 2px 2px 0px #1f2937;
+            z-index: 2;
+        }
+        .cube-top {
+            position: absolute; top: -2px; left: 6px;
+            width: 40px; height: 15px;
+            background-color: #e5e7eb;
+            border: 2px solid #1f2937;
+            transform: skewX(-45deg);
+            z-index: 1;
+        }
+        .cube-right {
+            position: absolute; bottom: 2px; right: -2px;
+            width: 15px; height: 40px;
+            background-color: #9ca3af;
+            border: 2px solid #1f2937;
+            transform: skewY(-45deg);
+            z-index: 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- DONNÉES ---
+        const glossaryTerms = [
+            { term: "PCA", fullname: "Principal Component Analysis", desc: "Technique de réduction de dimensionnalité utilisée en analyse exploratoire." },
+            { term: "SOM", fullname: "Self-Organizing Map", desc: "Type de réseau de neurones artificiels pour la visualisation de données." },
+            { term: "SVM", fullname: "Support Vector Machine", desc: "Algorithme d'apprentissage supervisé (classification/régression)." },
+            { term: "DL", fullname: "Deep Learning", desc: "Apprentissage profond basé sur des réseaux de neurones complexes." },
+            { term: "GBM", fullname: "Gradient Boosting Machine", desc: "Technique d'apprentissage produisant un modèle sous forme d'ensemble." },
+            { term: "RF", fullname: "Random Forest", desc: "Combinaison de plusieurs arbres de décision." },
+            { term: "DT", fullname: "Decision Tree", desc: "Arbre de décision représentant un ensemble de choix." },
+            { term: "KNN", fullname: "K-Nearest Neighbors", desc: "Classement des nouveaux cas selon leurs plus proches voisins." },
+            { term: "MCC", fullname: "Matthews Correlation Coefficient", desc: "Mesure de la qualité des classifications binaires." },
+            { term: "MSE", fullname: "Mean Squared Error", desc: "Erreur quadratique moyenne (différence moyenne au carré)." },
+            { term: "RMSE", fullname: "Root Mean Squared Error", desc: "Racine carrée du MSE." },
+            { term: "R²", fullname: "Coefficient de détermination", desc: "Proportion de la variance expliquée par le modèle." },
+            { term: "MAE", fullname: "Mean Absolute Error", desc: "Erreur absolue moyenne entre les prédictions et les vraies valeurs." },
+            { term: "DBScan", fullname: "Density-Based Spatial Clustering", desc: "Algorithme de clustering basé sur la densité (Non supervisé)." }
+        ];
+
+        const quizQuestions = [
+            { question: "Quelle est la répartition classique des données (Entraînement / Test) ?", options: ["50/50", "70/30", "80/20", "90/10"], correct: 2, explanation: "Le schéma indique 80% pour l'entraînement et 20% pour le test." },
+            { question: "Que se passe-t-il APRÈS les algorithmes d'apprentissage ?", options: ["Data splitting", "Hyperparameter optimization", "Evaluate Model", "Cross-Validation"], correct: 1, explanation: "C'est l'optimisation des hyperparamètres qui suit l'apprentissage." },
+            { question: "Le 'Trained Model' est évalué sur quelles données pour générer les Y prédits ?", options: ["Training set", "Pre-processed Dataset", "Test set", "Cross-Validation Model"], correct: 2, explanation: "La flèche bleue montre que le Test set est utilisé pour les prédictions." },
+            { question: "Quelles métriques sont utilisées pour la RÉGRESSION ?", options: ["Accuracy, Sensitivity", "MCC, SVM, KNN", "R², MSE, RMSE"], correct: 2, explanation: "Le bloc Régression pointe vers R², MSE et RMSE." }
+        ];
+
+        // --- COMPOSANTS DE BASE ---
+        const Icon = ({ name, size = 24, className = "" }) => {
+            const spanRef = useRef(null);
+            useEffect(() => {
+                if (spanRef.current) {
+                    spanRef.current.innerHTML = `<i data-lucide="${name}" width="${size}" height="${size}"></i>`;
+                    lucide.createIcons({ root: spanRef.current });
+                }
+            }, [name, size]);
+            return <span ref={spanRef} className={`inline-flex items-center justify-center ${className}`}></span>;
+        };
+
+        const ArrowDown = ({ className = "", height = "h-8" }) => (
+            <div className={`flex flex-col items-center justify-center ${className}`}>
+                <div className={`w-0.5 ${height} bg-gray-800`}></div>
+                <div className="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[8px] border-t-gray-800"></div>
+            </div>
+        );
+
+        // --- COMPOSANTS DE LA CARTE MENTALE DÉPLIABLE ---
+        const TreeNode = ({ title, icon, color = "gray", children, subtitle, expandAllTrigger }) => {
+            const [isExpanded, setIsExpanded] = useState(true);
+
+            useEffect(() => {
+                setIsExpanded(expandAllTrigger);
+            }, [expandAllTrigger]);
+
+            const colorClasses = {
+                blue: "bg-blue-50 text-blue-900 border-blue-400 hover:bg-blue-100",
+                green: "bg-green-50 text-green-900 border-green-400 hover:bg-green-100",
+                orange: "bg-orange-50 text-orange-900 border-orange-400 hover:bg-orange-100",
+                purple: "bg-purple-50 text-purple-900 border-purple-400 hover:bg-purple-100",
+                red: "bg-red-50 text-red-900 border-red-400 hover:bg-red-100",
+                gray: "bg-gray-50 text-gray-800 border-gray-400 hover:bg-gray-100"
+            };
+
+            const hasChildren = React.Children.count(children) > 0;
+
+            return (
+                <div className="mt-2 text-base">
+                    <div
+                        className={`flex items-center gap-3 p-3 rounded-lg border-l-4 cursor-pointer transition-all ${colorClasses[color]} ${hasChildren ? 'shadow-sm' : ''}`}
+                        onClick={() => hasChildren && setIsExpanded(!isExpanded)}
+                    >
+                        {hasChildren ? (
+                            <Icon name={isExpanded ? 'chevron-down' : 'chevron-right'} size={18} className={`text-${color}-600`} />
+                        ) : (
+                            <div className="w-[18px]"></div> // Spacer
+                        )}
+                        
+                        {icon && <Icon name={icon} size={20} className={`text-${color}-600 opacity-80`} />}
+                        
+                        <div className="flex flex-col">
+                            <span className="font-bold">{title}</span>
+                            {subtitle && <span className="text-sm opacity-75 font-normal leading-tight mt-0.5">{subtitle}</span>}
+                        </div>
+                    </div>
+                    
+                    {isExpanded && hasChildren && (
+                        <div className="ml-5 pl-4 border-l-2 border-gray-200 mt-2 space-y-2">
+                            {children}
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const ProcessusTab = () => {
+            const [expandAll, setExpandAll] = useState(true);
+
+            return (
+                <div className="max-w-5xl mx-auto p-4 fade-in">
+                    
+                    <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-6 flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div>
+                            <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                                <Icon name="network" className="text-blue-600" size={28} />
+                                Processus Machine Learning Complet
+                            </h2>
+                            <p className="text-gray-600 mt-2 text-sm italic border-l-4 border-gray-300 pl-3">
+                                "L'apprentissage automatique qui donne aux ordinateurs la capacité d'apprendre (grâce à des données et des algorithmes). L'idée est de réaliser une tâche de manière optimale en apprenant d'expériences."
+                            </p>
+                        </div>
+                        <div className="flex gap-2 shrink-0">
+                            <button onClick={() => setExpandAll(false)} className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg transition-colors border border-gray-300 shadow-sm text-sm">
+                                Tout Replier
+                            </button>
+                            <button onClick={() => setExpandAll(true)} className="px-4 py-2 bg-blue-100 hover:bg-blue-200 text-blue-700 font-semibold rounded-lg transition-colors border border-blue-300 shadow-sm text-sm">
+                                Tout Déplier
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="bg-white p-2 md:p-6 rounded-xl shadow-sm border border-gray-200">
+                        <p className="text-sm text-gray-500 mb-6 font-semibold flex items-center gap-2">
+                            <Icon name="lightbulb" size={16} className="text-yellow-500" />
+                            Astuce de révision : Repliez les branches et testez vos connaissances avant de les rouvrir !
+                        </p>
+
+                        <div className="space-y-6">
+                            {/* --- PHASE 1 : PRÉTRAITEMENT --- */}
+                            <div className="border-2 border-blue-200 rounded-xl p-4 bg-blue-50/30">
+                                <h3 className="text-xl font-bold text-blue-800 mb-4 border-b-2 border-blue-200 pb-2 flex items-center gap-2">
+                                    <Icon name="database" /> 1. Prétraitement des données
+                                </h3>
+                                
+                                <TreeNode title="Données brutes" icon="file-spreadsheet" color="blue" expandAllTrigger={expandAll}>
+                                    <TreeNode title="Données tabulaires" subtitle="Colonnes/variables, Lignes/observations, Cellule/valeur" color="blue" expandAllTrigger={expandAll} />
+                                    <TreeNode title="Étudier la dimension" subtitle="Avoir une idée de la volumétrie" color="blue" expandAllTrigger={expandAll} />
+                                    
+                                    <TreeNode title="Comprendre les variables" subtitle="Grâce au Datamap / dictionnaire de données" color="blue" expandAllTrigger={expandAll}>
+                                        <TreeNode title="Quantitative" subtitle="numeric, float, double" color="blue" expandAllTrigger={expandAll} />
+                                        <TreeNode title="Qualitative" subtitle="string, category -> Recoder si besoin" color="blue" expandAllTrigger={expandAll} />
+                                    </TreeNode>
+
+                                    <TreeNode title="Traiter les valeurs manquantes" icon="file-warning" color="blue" expandAllTrigger={expandAll}>
+                                        <TreeNode title="Supprimer" subtitle="Dangereux (à éviter)" color="red" expandAllTrigger={expandAll} />
+                                        <TreeNode title="Imputer" color="blue" expandAllTrigger={expandAll}>
+                                            <TreeNode title="Variable quantitative" subtitle="Remplacer par la médiane / moyenne" color="gray" expandAllTrigger={expandAll} />
+                                            <TreeNode title="Variable qualitative" subtitle="Remplacer par le mode" color="gray" expandAllTrigger={expandAll} />
+                                        </TreeNode>
+                                    </TreeNode>
+
+                                    <TreeNode title="Traiter les valeurs aberrantes" color="blue" expandAllTrigger={expandAll}>
+                                        <TreeNode title="Liée à une erreur" subtitle="Même traitement que les valeurs manquantes" color="gray" expandAllTrigger={expandAll} />
+                                        <TreeNode title="Correctement mesurée" subtitle="Isoler" color="gray" expandAllTrigger={expandAll} />
+                                    </TreeNode>
+
+                                    <TreeNode title="Sélectionner les variables" icon="list-filter" color="blue" expandAllTrigger={expandAll}>
+                                        <TreeNode title="Supprimer les variables fortement corrélées" subtitle="Négativement / Positivement" color="gray" expandAllTrigger={expandAll} />
+                                        <TreeNode title="Éviter un biais de sélection" color="gray" expandAllTrigger={expandAll} />
+                                    </TreeNode>
+
+                                    <TreeNode title="Définir le champ d'étude" color="blue" expandAllTrigger={expandAll}>
+                                        <TreeNode title="Supprimer les doublons" color="gray" expandAllTrigger={expandAll}>
+                                            <TreeNode title="Parfaits" color="gray" expandAllTrigger={expandAll} />
+                                            <TreeNode title="Imparfaits" color="gray" expandAllTrigger={expandAll} />
+                                        </TreeNode>
+                                    </TreeNode>
+
+                                    <TreeNode title="Données propres" icon="check-circle" color="blue" expandAllTrigger={expandAll}>
+                                        <TreeNode title="Visualisation" subtitle="Histogramme, Boxplot..." icon="bar-chart-2" color="blue" expandAllTrigger={expandAll} />
+                                    </TreeNode>
+                                </TreeNode>
+                            </div>
+
+                            {/* --- PHASE 2 : CONSTRUCTION --- */}
+                            <div className="border-2 border-green-200 rounded-xl p-4 bg-green-50/30">
+                                <h3 className="text-xl font-bold text-green-800 mb-4 border-b-2 border-green-200 pb-2 flex items-center gap-2">
+                                    <Icon name="cpu" /> 2. Construction du modèle
+                                </h3>
+
+                                <TreeNode title="Apprentissage Supervisé" icon="graduation-cap" color="green" expandAllTrigger={expandAll}>
+                                    <TreeNode title="Target" subtitle="Variable à prédire / Variable à expliquer" color="green" expandAllTrigger={expandAll} />
+                                    <TreeNode title="Données d'entraînement (80%)" icon="database" color="green" expandAllTrigger={expandAll}>
+                                        <TreeNode title="Régression linéaire" color="gray" expandAllTrigger={expandAll} />
+                                        <TreeNode title="Régression logistique" color="gray" expandAllTrigger={expandAll} />
+                                        <TreeNode title="Arbres de décisions et Forêt aléatoire" color="gray" expandAllTrigger={expandAll} />
+                                        <TreeNode title="KNN" color="gray" expandAllTrigger={expandAll} />
+                                    </TreeNode>
+                                    <TreeNode title="Données de test (20%)" icon="test-tubes" color="green" expandAllTrigger={expandAll} />
+                                </TreeNode>
+
+                                <TreeNode title="Apprentissage Non Supervisé" icon="layout-grid" color="green" expandAllTrigger={expandAll}>
+                                    <TreeNode title="Groupe de profilage" color="green" expandAllTrigger={expandAll}>
+                                        <TreeNode title="K-means" color="gray" expandAllTrigger={expandAll} />
+                                        <TreeNode title="Isolation forest" color="gray" expandAllTrigger={expandAll} />
+                                        <TreeNode title="DBScan" color="gray" expandAllTrigger={expandAll} />
+                                    </TreeNode>
+                                </TreeNode>
+                                
+                                <TreeNode title="Modèle entraîné" icon="box" color="gray" expandAllTrigger={expandAll} />
+                            </div>
+
+                            {/* --- PHASE 3 : ÉVALUATION --- */}
+                            <div className="border-2 border-orange-200 rounded-xl p-4 bg-orange-50/30">
+                                <h3 className="text-xl font-bold text-orange-800 mb-4 border-b-2 border-orange-200 pb-2 flex items-center gap-2">
+                                    <Icon name="activity" /> 3. Évaluation du modèle
+                                </h3>
+
+                                <TreeNode title="Cross Validation" subtitle="Tester la robustesse du modèle" icon="repeat" color="orange" expandAllTrigger={expandAll} />
+                                
+                                <TreeNode title="Optimisation des hyper paramètres" icon="sliders" color="orange" expandAllTrigger={expandAll}>
+                                    <TreeNode title="Coude" color="gray" expandAllTrigger={expandAll} />
+                                    <TreeNode title="Grid search" color="gray" expandAllTrigger={expandAll} />
+                                </TreeNode>
+
+                                <TreeNode title="Difficultés possibles" icon="alert-triangle" color="orange" expandAllTrigger={expandAll}>
+                                    <TreeNode title="Sur-apprentissage" color="orange" expandAllTrigger={expandAll}>
+                                        <TreeNode title="Simplifier le modèle" color="gray" expandAllTrigger={expandAll} />
+                                        <TreeNode title="Réduire le bruit (ACP)" color="gray" expandAllTrigger={expandAll} />
+                                        <TreeNode title="Avoir plus de données" color="gray" expandAllTrigger={expandAll} />
+                                    </TreeNode>
+                                    <TreeNode title="Sous-apprentissage" color="orange" expandAllTrigger={expandAll}>
+                                        <TreeNode title="Avoir plus de paramètres" color="gray" expandAllTrigger={expandAll} />
+                                        <TreeNode title="Variables de meilleures qualités" color="gray" expandAllTrigger={expandAll} />
+                                        <TreeNode title="Réduire les contraintes" color="gray" expandAllTrigger={expandAll} />
+                                    </TreeNode>
+                                </TreeNode>
+
+                                <TreeNode title="Évaluation des performances du modèle" icon="target" color="orange" expandAllTrigger={expandAll}>
+                                    <TreeNode title="Apprentissage Supervisé" color="orange" expandAllTrigger={expandAll}>
+                                        <TreeNode title="Régression" subtitle="Variable à prédire quantitative" color="gray" expandAllTrigger={expandAll}>
+                                            <TreeNode title="R²" color="gray" expandAllTrigger={expandAll} />
+                                            <TreeNode title="RMSE et MAE" color="gray" expandAllTrigger={expandAll} />
+                                        </TreeNode>
+                                        <TreeNode title="Classification" subtitle="Variable à prédire qualitative" color="gray" expandAllTrigger={expandAll}>
+                                            <TreeNode title="Précision" color="gray" expandAllTrigger={expandAll} />
+                                            <TreeNode title="F-score" color="gray" expandAllTrigger={expandAll} />
+                                            <TreeNode title="Accuracy" color="gray" expandAllTrigger={expandAll} />
+                                        </TreeNode>
+                                    </TreeNode>
+                                    <TreeNode title="Apprentissage Non Supervisé" color="orange" expandAllTrigger={expandAll}>
+                                        <TreeNode title="Inertie" subtitle="Interclasse / Intraclasse" color="gray" expandAllTrigger={expandAll} />
+                                        <TreeNode title="Silhouette" color="gray" expandAllTrigger={expandAll} />
+                                    </TreeNode>
+                                </TreeNode>
+
+                            </div>
+
+                            {/* --- PHASE 4 : CHOIX ET DÉPLOIEMENT --- */}
+                            <div className="border-2 border-purple-200 rounded-xl p-4 bg-purple-50/30">
+                                <h3 className="text-xl font-bold text-purple-800 mb-4 border-b-2 border-purple-200 pb-2 flex items-center gap-2">
+                                    <Icon name="rocket" /> 4. Finalisation
+                                </h3>
+
+                                <TreeNode title="Choix du modèle" icon="check-square" color="purple" expandAllTrigger={expandAll}>
+                                    <TreeNode title="Meilleure explicativité" color="gray" expandAllTrigger={expandAll} />
+                                    <TreeNode title="Minimiser les erreurs / Maximiser les performances" color="gray" expandAllTrigger={expandAll} />
+                                </TreeNode>
+
+                                <TreeNode title="Déploiement" icon="server" color="purple" expandAllTrigger={expandAll}>
+                                    <TreeNode title="Cycle de vie" color="gray" expandAllTrigger={expandAll} />
+                                </TreeNode>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- ONGLETS EXISTANTS ---
+
+        const FlowchartTab = () => {
+            const [selectedNode, setSelectedNode] = useState(null);
+
+            const nodesInfo = {
+                dataset: "Initial Dataset : L'ensemble de données brut de départ. Contient X (entrée) et Y (sortie).",
+                eda: "Exploratory Data Analysis : Analyse pour comprendre visuellement les données.",
+                clean: "Nettoyage, curation et suppression des variables inutiles.",
+                preprocessed: "Pre-processed Dataset : Jeu de données prêt pour l'apprentissage.",
+                split: "Data Splitting : Séparation pour éviter que le modèle n'apprenne par cœur.",
+                train_set: "Training set (80%) : Données pour 'entraîner' le modèle.",
+                test_set: "Test set (20%) : Données mises de côté pour tester le modèle.",
+                learning: "Learning algorithms : Les algorithmes qui trouvent la relation entre X et Y.",
+                hyperparam: "Optimisation des paramètres de l'algorithme pour de meilleures performances.",
+                feature_sel: "Feature Selection : Sélection finale des variables les plus importantes.",
+                cv_model: "Cross-Validation Model : Modèle évalué par validation croisée.",
+                trained_model: "Trained Model : Le modèle final généré.",
+                predict: "Predicted Y values : Prédictions faites par le modèle sur le Test set (flèche bleue).",
+                evaluate: "Comparaison entre Y prédits et vrais Y pour calculer la performance.",
+                classification: "Évaluation pour des catégories (Accuracy, Sensitivity...).",
+                regression: "Évaluation pour des valeurs continues (R², MSE, RMSE)."
+            };
+
+            const Modal = () => {
+                if (!selectedNode) return null;
+                return (
+                    <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50 fade-in" onClick={() => setSelectedNode(null)}>
+                        <div className="bg-white rounded-xl p-6 max-w-sm w-full shadow-2xl sketch-border" style={{fontFamily: 'Inter, sans-serif'}} onClick={e => e.stopPropagation()}>
+                            <div className="flex justify-between items-center mb-4 border-b pb-2">
+                                <h3 className="text-xl font-bold text-gray-800">Détail</h3>
+                                <button onClick={() => setSelectedNode(null)} className="text-gray-400 hover:text-red-500"><Icon name="x" size={24} /></button>
+                            </div>
+                            <p className="text-gray-700 leading-relaxed">{nodesInfo[selectedNode]}</p>
+                            <button onClick={() => setSelectedNode(null)} className="mt-6 w-full bg-blue-500 text-white font-bold py-2 rounded sketch-border hover:bg-blue-600">Compris</button>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="w-full overflow-x-auto sketch-bg rounded-xl border border-gray-300 p-8 shadow-inner">
+                    <Modal />
+                    <div className="w-[900px] mx-auto sketch-font relative pb-20">
+                        <svg className="h-0 w-0 absolute">
+                            <defs>
+                                <marker id="arrowhead" markerWidth="6" markerHeight="5" refX="5" refY="2.5" orient="auto">
+                                    <polygon points="0 0, 6 2.5, 0 5" fill="#1f2937" />
+                                </marker>
+                                <marker id="blue-arrowhead" markerWidth="8" markerHeight="7" refX="7" refY="3.5" orient="auto">
+                                    <polygon points="0 0, 8 3.5, 0 7" fill="#06b6d4" />
+                                </marker>
+                            </defs>
+                        </svg>
+
+                        <div className="text-center mb-8">
+                            <h2 className="inline-block relative">
+                                <span className="text-gray-500 text-lg uppercase tracking-wider">Building the</span><br/>
+                                <span className="text-blue-500 font-bold text-4xl uppercase tracking-widest px-6 border-y-2 border-blue-400 py-1 bg-white sketch-border shadow-sm">Machine Learning</span><br/>
+                                <span className="text-gray-500 text-lg uppercase tracking-wider">Model</span>
+                            </h2>
+                        </div>
+
+                        <div className="flex w-full items-start justify-between relative z-10 h-32">
+                            <div className="w-[300px] flex justify-end pr-6">
+                                <div className="flex gap-3 text-sm">
+                                    <div className="flex flex-col items-center">
+                                        <span>Input variables</span>
+                                        <ArrowDown height="h-3" className="my-1"/>
+                                        <table className="bg-white border-2 border-gray-800 text-center">
+                                            <thead>
+                                                <tr className="bg-orange-100 border-b-2 border-gray-800"><th className="px-1 border-r-2 border-gray-800">X₁</th><th className="px-1 border-r-2 border-gray-800">X₂</th><th className="px-1">...</th></tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr className="border-b-2 border-gray-800"><td className="px-1 border-r-2 border-gray-800">0.1</td><td className="px-1 border-r-2 border-gray-800">5.2</td><td className="px-1">...</td></tr>
+                                                <tr><td className="px-1 border-r-2 border-gray-800">0.2</td><td className="px-1 border-r-2 border-gray-800">4.9</td><td className="px-1">...</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <div className="flex flex-col items-center">
+                                        <span>Output variable</span>
+                                        <ArrowDown height="h-3" className="my-1"/>
+                                        <div className="bg-pink-300 font-bold border-2 border-gray-800 px-3 py-1 mt-1">Y</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div className="w-[300px] flex flex-col items-center cursor-pointer relative" onClick={() => setSelectedNode('dataset')}>
+                                <div className="bg-yellow-200 px-4 py-1 mb-2 font-bold sketch-border sketch-shadow transform -rotate-2">Initial Dataset</div>
+                                <div className="cylinder bg-yellow-400"></div>
+                                <svg className="absolute top-[60px] left-[180px] w-[140px] h-[30px] overflow-visible z-0 pointer-events-none">
+                                    <path d="M 0 0 L 120 0" fill="none" stroke="#06b6d4" strokeWidth="3" markerEnd="url(#blue-arrowhead)"/>
+                                </svg>
+                            </div>
+
+                            <div className="w-[300px] flex flex-col items-start pl-10 cursor-pointer pt-6" onClick={() => setSelectedNode('eda')}>
+                                <div className="bg-orange-200 px-4 py-2 font-bold sketch-border sketch-shadow transform rotate-1 text-center leading-tight">
+                                    Exploratory<br/>Data Analysis
+                                </div>
+                                <div className="flex gap-2 mt-3 ml-2 text-sm">
+                                    <span className="bg-yellow-100 border border-gray-800 px-2 rounded font-bold sketch-shadow transform -rotate-2">PCA</span>
+                                    <span className="bg-yellow-100 border border-gray-800 px-2 rounded font-bold sketch-shadow transform rotate-2">SOM</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex w-full justify-center relative z-10 my-2 cursor-pointer" onClick={() => setSelectedNode('clean')}>
+                            <div className="flex flex-col items-start gap-1 text-gray-800 ml-16 text-lg">
+                                <div className="flex items-center gap-2"><ArrowDown height="h-4"/> Data cleaning</div>
+                                <div className="flex items-center gap-2"><ArrowDown height="h-4"/> Data curation</div>
+                                <div className="flex items-center gap-2"><ArrowDown height="h-4"/> Remove redundant features</div>
+                            </div>
+                        </div>
+
+                        <div className="flex w-full justify-center relative z-10 cursor-pointer mb-6" onClick={() => setSelectedNode('preprocessed')}>
+                            <div className="flex flex-col items-center">
+                                <div className="cylinder bg-purple-300 mb-2"></div>
+                                <div className="bg-fuchsia-200 px-4 py-1 font-bold sketch-border sketch-shadow text-center">
+                                    Pre-processed<br/>Dataset
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex w-full justify-center relative z-10 cursor-pointer" onClick={() => setSelectedNode('split')}>
+                            <div className="font-bold text-gray-800 bg-white px-3 py-1 sketch-border relative">
+                                Data | splitting
+                                <svg className="absolute top-[100%] left-1/2 -translate-x-1/2 w-[450px] h-[40px] overflow-visible pointer-events-none">
+                                    <path d="M 225 0 L 225 20" fill="none" stroke="#1f2937" strokeWidth="2" />
+                                    <path d="M 0 20 L 450 20" fill="none" stroke="#1f2937" strokeWidth="2" />
+                                    <path d="M 0 20 L 0 40" fill="none" stroke="#1f2937" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                    <path d="M 450 20 L 450 40" fill="none" stroke="#1f2937" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                </svg>
+                            </div>
+                        </div>
+
+                        <div className="flex w-full mt-10 relative z-10">
+                            <div className="w-1/2 flex flex-col items-center border-r border-transparent">
+                                <div className="flex flex-col items-center cursor-pointer mb-4 relative" onClick={() => setSelectedNode('train_set')}>
+                                    <div className="bg-green-300 px-2 py-1 font-bold sketch-border sketch-shadow transform -rotate-3 absolute -left-[90px] top-4 text-sm leading-tight">use as<br/>Training set</div>
+                                    <div className="flex items-center">
+                                        <div className="cylinder bg-green-500"></div>
+                                        <span className="font-bold text-2xl ml-4">80%</span>
+                                    </div>
+                                </div>
+
+                                <ArrowDown height="h-6" className="mb-2" />
+
+                                <div className="flex flex-col items-center cursor-pointer mb-6 relative" onClick={() => setSelectedNode('learning')}>
+                                    <div className="bg-gray-100 px-6 py-3 font-bold sketch-border sketch-shadow text-center text-lg">
+                                        Learning<br/>algorithms
+                                    </div>
+                                    <div className="absolute -top-3 -left-2 bg-yellow-100 px-1 border border-black text-xs font-bold transform -rotate-6 sketch-shadow text-orange-700">SVM</div>
+                                    <div className="absolute -top-3 -right-2 bg-yellow-100 px-1 border border-black text-xs font-bold transform rotate-6 sketch-shadow text-orange-700">DL</div>
+                                    <div className="absolute -bottom-3 -right-2 bg-yellow-100 px-1 border border-black text-xs font-bold transform -rotate-3 sketch-shadow text-orange-700">GBM</div>
+                                    <div className="absolute -bottom-3 -left-2 bg-yellow-100 px-1 border border-black text-xs font-bold transform rotate-3 sketch-shadow text-orange-700">RF</div>
+                                    <div className="absolute top-5 -left-8 bg-yellow-100 px-1 border border-black text-xs font-bold transform -rotate-12 sketch-shadow text-orange-700">DT</div>
+                                    <div className="absolute top-5 -right-8 bg-yellow-100 px-1 border border-black text-xs font-bold transform rotate-12 sketch-shadow text-orange-700">KNN</div>
+                                </div>
+
+                                <ArrowDown height="h-6" className="mb-2" />
+
+                                <div className="flex flex-col items-center cursor-pointer mb-6" onClick={() => setSelectedNode('hyperparam')}>
+                                    <div className="font-bold text-gray-800 text-lg transform -rotate-1 text-center leading-tight">Hyperparameter<br/>optimization</div>
+                                </div>
+
+                                <ArrowDown height="h-6" className="mb-2" />
+
+                                <div className="flex flex-col items-center cursor-pointer relative" onClick={() => setSelectedNode('feature_sel')}>
+                                    <div className="bg-gray-200 px-6 py-2 font-bold sketch-border sketch-shadow text-center">
+                                        Feature<br/>Selection
+                                    </div>
+                                    <svg className="absolute top-[100%] left-1/2 -translate-x-1/2 w-[160px] h-[30px] overflow-visible pointer-events-none mt-1">
+                                        <path d="M 80 0 L 20 30" fill="none" stroke="#1f2937" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                        <path d="M 80 0 L 140 30" fill="none" stroke="#1f2937" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                    </svg>
+                                </div>
+
+                                <div className="flex w-[240px] justify-between mt-8">
+                                    <div className="flex flex-col items-center cursor-pointer" onClick={() => setSelectedNode('cv_model')}>
+                                        <div className="cube-container">
+                                            <div className="cube-front"></div><div className="cube-top"></div><div className="cube-right"></div>
+                                        </div>
+                                        <span className="font-bold text-center text-sm leading-tight mt-1">Cross-<br/>Validation<br/>Model</span>
+                                    </div>
+                                    
+                                    <div className="flex flex-col items-center cursor-pointer relative" onClick={() => setSelectedNode('trained_model')}>
+                                        <div className="cube-container">
+                                            <div className="cube-front"></div><div className="cube-top"></div><div className="cube-right"></div>
+                                        </div>
+                                        <span className="font-bold text-center text-sm leading-tight mt-1">Trained<br/>Model</span>
+                                        <svg className="absolute top-[100%] left-1/2 -translate-x-1/2 w-[20px] h-[75px] overflow-visible pointer-events-none mt-1 z-0">
+                                            <path d="M 10 0 L 10 65" fill="none" stroke="#1f2937" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="w-1/2 flex flex-col items-center relative z-0">
+                                <div className="flex flex-col items-center cursor-pointer relative z-10" onClick={() => setSelectedNode('test_set')}>
+                                    <div className="bg-cyan-200 px-2 py-1 font-bold sketch-border sketch-shadow transform rotate-3 absolute -right-[80px] top-4 text-sm leading-tight">use as<br/>Test set</div>
+                                    <div className="flex items-center">
+                                        <span className="font-bold text-2xl mr-4">20%</span>
+                                        <div className="cylinder bg-cyan-400 relative">
+                                            <svg className="absolute top-[25px] left-[35px] w-[2px] h-[2px] overflow-visible pointer-events-none z-[-1]">
+                                                <path d="M 0 0 C 0 250, -390 200, -390 415" fill="none" stroke="#06b6d4" strokeWidth="4" markerEnd="url(#blue-arrowhead)"/>
+                                            </svg>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex w-full items-center mt-[60px] relative z-10 h-24">
+                            <div className="absolute left-[285px] -translate-x-1/2 flex items-center cursor-pointer" onClick={() => setSelectedNode('predict')}>
+                                <div className="bg-cyan-100 px-4 py-2 sketch-border sketch-shadow transform -rotate-1">
+                                    <span className="font-bold text-center leading-tight">Predicted<br/><span className="text-2xl">Y</span> values</span>
+                                </div>
+                            </div>
+
+                            <div className="absolute left-[380px] w-[60px] flex items-center justify-center">
+                                <svg className="w-[60px] h-[20px] overflow-visible pointer-events-none">
+                                    <path d="M 0 10 L 60 10" fill="none" stroke="#1f2937" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                </svg>
+                            </div>
+
+                            <div className="absolute left-[550px] -translate-x-1/2 flex items-center cursor-pointer" onClick={() => setSelectedNode('evaluate')}>
+                                <div className="bg-pink-300 px-6 py-4 sketch-border sketch-shadow text-xl font-bold text-center transform rotate-1 relative z-10">
+                                    Evaluate<br/>Model<br/>Performance
+                                </div>
+                                <svg className="absolute top-[100%] left-1/2 -translate-x-1/2 w-[300px] h-[60px] overflow-visible pointer-events-none mt-2 z-[-1]">
+                                    <path d="M 150 0 L 0 60" fill="none" stroke="#1f2937" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                    <path d="M 150 0 L 300 60" fill="none" stroke="#1f2937" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                </svg>
+                            </div>
+                        </div>
+
+                        <div className="flex w-full items-center mt-[70px] relative z-10 h-32">
+                            <div className="absolute left-[400px] -translate-x-1/2 flex flex-col items-center cursor-pointer" onClick={() => setSelectedNode('classification')}>
+                                <div className="bg-purple-200 px-6 py-2 font-bold text-xl sketch-border sketch-shadow relative w-[180px] text-center z-10">
+                                    Classification
+                                </div>
+                                <div className="absolute top-[80px] left-[-70px] bg-yellow-100 px-3 py-1 text-sm sketch-border sketch-shadow transform -rotate-6 z-10">Accuracy</div>
+                                <div className="absolute top-[130px] left-[-20px] bg-yellow-100 px-3 py-1 text-sm sketch-border sketch-shadow transform rotate-3 z-10">Sensitivity</div>
+                                <div className="absolute top-[140px] right-[-10px] bg-yellow-100 px-3 py-1 text-sm sketch-border sketch-shadow transform -rotate-2 z-10">Specificity</div>
+                                <div className="absolute top-[80px] right-[-60px] bg-yellow-100 px-3 py-1 text-sm sketch-border sketch-shadow transform rotate-6 z-10">MCC</div>
+                                <svg className="absolute top-[45px] left-0 w-full h-[150px] overflow-visible pointer-events-none z-0">
+                                    <path d="M 90 0 Q 0 20 -20 40" fill="none" stroke="#9ca3af" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                    <path d="M 90 0 Q 40 60 40 90" fill="none" stroke="#9ca3af" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                    <path d="M 90 0 Q 140 60 150 100" fill="none" stroke="#9ca3af" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                    <path d="M 90 0 Q 180 20 200 40" fill="none" stroke="#9ca3af" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                </svg>
+                            </div>
+
+                            <div className="absolute left-[700px] -translate-x-1/2 flex flex-col items-center cursor-pointer" onClick={() => setSelectedNode('regression')}>
+                                <div className="bg-purple-200 px-6 py-2 font-bold text-xl sketch-border sketch-shadow relative w-[160px] text-center z-10">
+                                    Regression
+                                </div>
+                                <div className="absolute top-[80px] left-[-40px] bg-yellow-100 px-3 py-1 text-sm sketch-border sketch-shadow transform -rotate-12 z-10">R²</div>
+                                <div className="absolute top-[130px] left-[30px] bg-yellow-100 px-3 py-1 text-sm sketch-border sketch-shadow transform rotate-6 z-10">MSE</div>
+                                <div className="absolute top-[90px] right-[-40px] bg-yellow-100 px-3 py-1 text-sm sketch-border sketch-shadow transform -rotate-3 z-10">RMSE</div>
+                                <svg className="absolute top-[45px] left-0 w-full h-[150px] overflow-visible pointer-events-none z-0">
+                                    <path d="M 80 0 Q 20 20 -10 40" fill="none" stroke="#9ca3af" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                    <path d="M 80 0 Q 60 60 70 90" fill="none" stroke="#9ca3af" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                    <path d="M 80 0 Q 140 30 160 50" fill="none" stroke="#9ca3af" strokeWidth="2" markerEnd="url(#arrowhead)"/>
+                                </svg>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            );
+        };
+
+        const GlossaryTab = () => {
+            const [searchTerm, setSearchTerm] = useState("");
+            const filteredTerms = glossaryTerms.filter(item => 
+                item.term.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                item.fullname.toLowerCase().includes(searchTerm.toLowerCase())
+            );
+
+            return (
+                <div className="max-w-3xl mx-auto p-4 fade-in">
+                    <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">Glossaire des Acronymes</h2>
+                    <div className="relative mb-8">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <Icon name="search" className="text-gray-400" size={20} />
+                        </div>
+                        <input
+                            type="text"
+                            placeholder="Rechercher un terme (ex: SVM)..."
+                            className="w-full pl-10 pr-4 py-3 border-2 border-gray-800 rounded outline-none transition-all sketch-shadow focus:translate-y-1"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                    </div>
+                    <div className="space-y-4">
+                        {filteredTerms.map((item, index) => (
+                            <div key={index} className="bg-white p-5 rounded sketch-border sketch-shadow">
+                                <div className="flex items-center gap-3 mb-2">
+                                    <span className="bg-yellow-300 font-bold px-3 py-1 sketch-border rounded text-lg">
+                                        {item.term}
+                                    </span>
+                                    <span className="font-bold text-gray-800">
+                                        {item.fullname}
+                                    </span>
+                                </div>
+                                <p className="text-gray-700 ml-1">
+                                    {item.desc}
+                                </p>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        const QuizTab = () => {
+            const [currentQ, setCurrentQ] = useState(0);
+            const [score, setScore] = useState(0);
+            const [showResult, setShowResult] = useState(false);
+            const [selectedAnswer, setSelectedAnswer] = useState(null);
+            const [isAnswered, setIsAnswered] = useState(false);
+
+            const handleAnswer = (index) => {
+                if (isAnswered) return;
+                setSelectedAnswer(index);
+                setIsAnswered(true);
+                if (index === quizQuestions[currentQ].correct) setScore(score + 1);
+            };
+
+            const nextQuestion = () => {
+                if (currentQ < quizQuestions.length - 1) {
+                    setCurrentQ(currentQ + 1);
+                    setSelectedAnswer(null);
+                    setIsAnswered(false);
+                } else {
+                    setShowResult(true);
+                }
+            };
+
+            const resetQuiz = () => {
+                setCurrentQ(0); setScore(0); setShowResult(false); setSelectedAnswer(null); setIsAnswered(false);
+            };
+
+            if (showResult) {
+                return (
+                    <div className="max-w-2xl mx-auto p-4 text-center fade-in">
+                        <div className="bg-white p-8 sketch-border sketch-shadow rounded-xl">
+                            <h2 className="text-3xl font-bold text-gray-800 mb-4">Quiz Terminé !</h2>
+                            <p className="text-2xl text-gray-700 mb-8 font-bold">
+                                Score : <span className="text-blue-600">{score} / {quizQuestions.length}</span>
+                            </p>
+                            <button onClick={resetQuiz} className="bg-yellow-300 sketch-border font-bold py-3 px-8 text-lg hover:bg-yellow-400 sketch-shadow hover:translate-y-1 transition-all">
+                                Recommencer
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            const q = quizQuestions[currentQ];
+
+            return (
+                <div className="max-w-2xl mx-auto p-4 fade-in">
+                    <div className="bg-white p-6 md:p-8 sketch-border sketch-shadow rounded-xl">
+                        <div className="flex justify-between items-center mb-6 font-bold text-gray-500 border-b-2 border-black pb-2">
+                            <span>Question {currentQ + 1} / {quizQuestions.length}</span>
+                            <span>Score actuel : {score}</span>
+                        </div>
+                        <h3 className="text-xl md:text-2xl font-bold text-gray-800 mb-8 leading-relaxed">
+                            {q.question}
+                        </h3>
+                        <div className="space-y-4">
+                            {q.options.map((option, index) => {
+                                let btnClass = "w-full text-left p-4 sketch-border font-bold transition-all ";
+                                if (!isAnswered) {
+                                    btnClass += "hover:bg-blue-50 sketch-shadow hover:translate-y-1";
+                                } else {
+                                    if (index === q.correct) btnClass += "bg-green-300";
+                                    else if (index === selectedAnswer && index !== q.correct) btnClass += "bg-red-300";
+                                    else btnClass += "opacity-50";
+                                }
+
+                                return (
+                                    <button key={index} onClick={() => handleAnswer(index)} disabled={isAnswered} className={btnClass}>
+                                        {option}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        {isAnswered && (
+                            <div className="mt-8 fade-in">
+                                <div className={`p-4 sketch-border font-bold mb-6 ${selectedAnswer === q.correct ? 'bg-green-100' : 'bg-red-100'}`}>
+                                    <p className="mb-2 text-lg">{selectedAnswer === q.correct ? '✅ Bonne réponse !' : '❌ Incorrect.'}</p>
+                                    <p className="text-sm font-normal">{q.explanation}</p>
+                                </div>
+                                <button onClick={nextQuestion} className="w-full bg-gray-800 text-white font-bold py-4 hover:bg-black transition-colors sketch-border sketch-shadow">
+                                    {currentQ < quizQuestions.length - 1 ? 'Question Suivante' : 'Voir les résultats'}
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('processus');
+
+            return (
+                <div className="min-h-screen pb-10">
+                    <header className="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
+                        <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+                            <div className="font-bold text-xl flex items-center gap-2 text-gray-800" style={{fontFamily: 'Inter, sans-serif'}}>
+                                <Icon name="layout-template" className="text-blue-500" />
+                                Machine Learning Map
+                            </div>
+                            <nav className="flex flex-wrap gap-2 justify-center" style={{fontFamily: 'Inter, sans-serif'}}>
+                                {['processus', 'diagram', 'glossary', 'quiz'].map(tab => (
+                                    <button 
+                                        key={tab}
+                                        onClick={() => setActiveTab(tab)}
+                                        className={`px-4 py-2 font-semibold rounded-lg transition-all text-sm md:text-base ${activeTab === tab ? 'bg-blue-500 text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                                    >
+                                        {tab === 'processus' && 'Processus Complet'}
+                                        {tab === 'diagram' && 'Schéma Simple'}
+                                        {tab === 'glossary' && 'Glossaire'}
+                                        {tab === 'quiz' && 'Quiz'}
+                                    </button>
+                                ))}
+                            </nav>
+                        </div>
+                    </header>
+                    <main className="max-w-6xl mx-auto mt-8 px-4">
+                        {activeTab === 'processus' && <ProcessusTab />}
+                        {activeTab === 'diagram' && <FlowchartTab />}
+                        {activeTab === 'glossary' && <GlossaryTab />}
+                        {activeTab === 'quiz' && <QuizTab />}
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
